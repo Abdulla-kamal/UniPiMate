@@ -1,0 +1,28 @@
+{
+  "utc": "2026-12-19T23:03:14.850587+00:00",
+  "initialPrimary": "mongo3",
+  "pauseToConfirmedWriteMs": 22743,
+  "replacementPrimary": "mongo1",
+  "observedElectionPollMs": 19796,
+  "minorityProbeMs": 9791,
+  "minority": {
+    "state": 2,
+    "writeError": 10107
+  },
+  "finalPrimary": "mongo1",
+  "resumeToHealthyMs": 11236,
+  "markers": {
+    "mongo1": [
+      1,
+      2
+    ],
+    "mongo2": [
+      1,
+      2
+    ],
+    "mongo3": [
+      1,
+      2
+    ]
+  }
+}

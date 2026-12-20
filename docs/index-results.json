@@ -1,0 +1,542 @@
+{
+  "synthetic": true,
+  "mongodb": "8.0.40",
+  "date": "2026-12-19T22:41:19.064Z",
+  "students": 30000,
+  "invitations": 60000,
+  "profiles": {
+    "before": {
+      "discovery": {
+        "returned": 20,
+        "documents": 10014,
+        "keys": 10014,
+        "medianMs": 17.4,
+        "plan": {
+          "isCached": false,
+          "stage": "LIMIT",
+          "nReturned": 20,
+          "executionTimeMillisEstimate": 30,
+          "works": 10015,
+          "advanced": 20,
+          "needTime": 9994,
+          "needYield": 0,
+          "saveState": 2,
+          "restoreState": 2,
+          "isEOF": 1,
+          "limitAmount": 20,
+          "inputStage": {
+            "stage": "FETCH",
+            "filter": {
+              "$and": [
+                {
+                  "courseIds": {
+                    "$eq": "course-9"
+                  }
+                },
+                {
+                  "languages.0": {
+                    "$exists": true
+                  }
+                },
+                {
+                  "role": {
+                    "$eq": "STUDENT"
+                  }
+                },
+                {
+                  "skillIds.0": {
+                    "$exists": true
+                  }
+                },
+                {
+                  "status": {
+                    "$eq": "ACTIVE"
+                  }
+                }
+              ]
+            },
+            "nReturned": 20,
+            "executionTimeMillisEstimate": 30,
+            "works": 10014,
+            "advanced": 20,
+            "needTime": 9994,
+            "needYield": 0,
+            "saveState": 2,
+            "restoreState": 2,
+            "isEOF": 0,
+            "docsExamined": 10014,
+            "alreadyHasObj": 0,
+            "inputStage": {
+              "stage": "IXSCAN",
+              "nReturned": 10014,
+              "executionTimeMillisEstimate": 0,
+              "works": 10014,
+              "advanced": 10014,
+              "needTime": 0,
+              "needYield": 0,
+              "saveState": 2,
+              "restoreState": 2,
+              "isEOF": 0,
+              "keyPattern": {
+                "_id": 1
+              },
+              "indexName": "_id_",
+              "isMultiKey": false,
+              "isUnique": true,
+              "isSparse": false,
+              "isPartial": false,
+              "indexVersion": 2,
+              "direction": "forward",
+              "indexBounds": {
+                "_id": [
+                  "[MinKey, \"student-9\")",
+                  "(\"student-9\", MaxKey]"
+                ]
+              },
+              "keysExamined": 10014,
+              "seeks": 1,
+              "dupsTested": 0,
+              "dupsDropped": 0
+            }
+          }
+        }
+      },
+      "writeMedianMsPer1000": 54,
+      "indexBytes": 1105920
+    },
+    "after": {
+      "discovery": {
+        "returned": 20,
+        "documents": 57,
+        "keys": 57,
+        "medianMs": 2.6,
+        "plan": {
+          "isCached": false,
+          "stage": "SORT",
+          "nReturned": 20,
+          "executionTimeMillisEstimate": 0,
+          "works": 79,
+          "advanced": 20,
+          "needTime": 58,
+          "needYield": 0,
+          "saveState": 0,
+          "restoreState": 0,
+          "isEOF": 1,
+          "sortPattern": {
+            "_id": 1
+          },
+          "memLimit": 104857600,
+          "limitAmount": 20,
+          "type": "simple",
+          "totalDataSizeSorted": 5182,
+          "usedDisk": false,
+          "spills": 0,
+          "spilledDataStorageSize": 0,
+          "inputStage": {
+            "stage": "FETCH",
+            "filter": {
+              "$and": [
+                {
+                  "_id": {
+                    "$not": {
+                      "$eq": "student-9"
+                    }
+                  }
+                },
+                {
+                  "languages.0": {
+                    "$exists": true
+                  }
+                },
+                {
+                  "role": {
+                    "$eq": "STUDENT"
+                  }
+                },
+                {
+                  "skillIds.0": {
+                    "$exists": true
+                  }
+                }
+              ]
+            },
+            "nReturned": 56,
+            "executionTimeMillisEstimate": 0,
+            "works": 58,
+            "advanced": 56,
+            "needTime": 1,
+            "needYield": 0,
+            "saveState": 0,
+            "restoreState": 0,
+            "isEOF": 1,
+            "docsExamined": 57,
+            "alreadyHasObj": 0,
+            "inputStage": {
+              "stage": "IXSCAN",
+              "nReturned": 57,
+              "executionTimeMillisEstimate": 0,
+              "works": 58,
+              "advanced": 57,
+              "needTime": 0,
+              "needYield": 0,
+              "saveState": 0,
+              "restoreState": 0,
+              "isEOF": 1,
+              "keyPattern": {
+                "courseIds": 1,
+                "status": 1
+              },
+              "indexName": "courseIds_1_status_1",
+              "isMultiKey": true,
+              "multiKeyPaths": {
+                "courseIds": [
+                  "courseIds"
+                ],
+                "status": []
+              },
+              "isUnique": false,
+              "isSparse": false,
+              "isPartial": false,
+              "indexVersion": 2,
+              "direction": "forward",
+              "indexBounds": {
+                "courseIds": [
+                  "[\"course-9\", \"course-9\"]"
+                ],
+                "status": [
+                  "[\"ACTIVE\", \"ACTIVE\"]"
+                ]
+              },
+              "keysExamined": 57,
+              "seeks": 1,
+              "dupsTested": 57,
+              "dupsDropped": 0
+            }
+          }
+        }
+      },
+      "writeMedianMsPer1000": 80,
+      "indexBytes": 1302528
+    }
+  },
+  "history": {
+    "before": {
+      "personal": {
+        "returned": 20,
+        "documents": 60000,
+        "keys": 0,
+        "medianMs": 36.2,
+        "plan": {
+          "isCached": false,
+          "stage": "SUBPLAN",
+          "nReturned": 20,
+          "executionTimeMillisEstimate": 69,
+          "works": 60022,
+          "advanced": 20,
+          "needTime": 60001,
+          "needYield": 0,
+          "saveState": 3,
+          "restoreState": 3,
+          "isEOF": 1,
+          "inputStage": {
+            "stage": "SORT",
+            "nReturned": 20,
+            "executionTimeMillisEstimate": 69,
+            "works": 60022,
+            "advanced": 20,
+            "needTime": 60001,
+            "needYield": 0,
+            "saveState": 3,
+            "restoreState": 3,
+            "isEOF": 1,
+            "sortPattern": {
+              "createdAt": -1,
+              "_id": 1
+            },
+            "memLimit": 104857600,
+            "limitAmount": 20,
+            "type": "simple",
+            "totalDataSizeSorted": 6867,
+            "usedDisk": false,
+            "spills": 0,
+            "spilledDataStorageSize": 0,
+            "inputStage": {
+              "stage": "COLLSCAN",
+              "filter": {
+                "$or": [
+                  {
+                    "recipientId": {
+                      "$eq": "student-88"
+                    }
+                  },
+                  {
+                    "senderId": {
+                      "$eq": "student-88"
+                    }
+                  }
+                ]
+              },
+              "nReturned": 28,
+              "executionTimeMillisEstimate": 69,
+              "works": 60001,
+              "advanced": 28,
+              "needTime": 59972,
+              "needYield": 0,
+              "saveState": 3,
+              "restoreState": 3,
+              "isEOF": 1,
+              "direction": "forward",
+              "docsExamined": 60000
+            }
+          }
+        }
+      },
+      "group": {
+        "returned": 28,
+        "documents": 60000,
+        "keys": 0,
+        "medianMs": 25.8,
+        "plan": {
+          "isCached": false,
+          "stage": "COLLSCAN",
+          "filter": {
+            "groupId": {
+              "$eq": "group-62"
+            }
+          },
+          "nReturned": 28,
+          "executionTimeMillisEstimate": 22,
+          "works": 60001,
+          "advanced": 28,
+          "needTime": 59972,
+          "needYield": 0,
+          "saveState": 1,
+          "restoreState": 1,
+          "isEOF": 1,
+          "direction": "forward",
+          "docsExamined": 60000
+        }
+      },
+      "writeMedianMsPer1000": 61,
+      "indexBytes": 1105920
+    },
+    "after": {
+      "personal": {
+        "returned": 20,
+        "documents": 20,
+        "keys": 21,
+        "medianMs": 2.2,
+        "plan": {
+          "isCached": false,
+          "stage": "SUBPLAN",
+          "nReturned": 20,
+          "executionTimeMillisEstimate": 0,
+          "works": 42,
+          "advanced": 20,
+          "needTime": 21,
+          "needYield": 0,
+          "saveState": 0,
+          "restoreState": 0,
+          "isEOF": 1,
+          "inputStage": {
+            "stage": "LIMIT",
+            "nReturned": 20,
+            "executionTimeMillisEstimate": 0,
+            "works": 41,
+            "advanced": 20,
+            "needTime": 21,
+            "needYield": 0,
+            "saveState": 0,
+            "restoreState": 0,
+            "isEOF": 1,
+            "limitAmount": 20,
+            "inputStage": {
+              "stage": "FETCH",
+              "nReturned": 20,
+              "executionTimeMillisEstimate": 0,
+              "works": 41,
+              "advanced": 20,
+              "needTime": 21,
+              "needYield": 0,
+              "saveState": 0,
+              "restoreState": 0,
+              "isEOF": 0,
+              "docsExamined": 20,
+              "alreadyHasObj": 0,
+              "inputStage": {
+                "stage": "SORT_MERGE",
+                "nReturned": 20,
+                "executionTimeMillisEstimate": 0,
+                "works": 41,
+                "advanced": 20,
+                "needTime": 21,
+                "needYield": 0,
+                "saveState": 0,
+                "restoreState": 0,
+                "isEOF": 0,
+                "sortPattern": {
+                  "createdAt": -1,
+                  "_id": 1
+                },
+                "dupsTested": 21,
+                "dupsDropped": 0,
+                "inputStages": [
+                  {
+                    "stage": "IXSCAN",
+                    "nReturned": 14,
+                    "executionTimeMillisEstimate": 0,
+                    "works": 14,
+                    "advanced": 14,
+                    "needTime": 0,
+                    "needYield": 0,
+                    "saveState": 0,
+                    "restoreState": 0,
+                    "isEOF": 0,
+                    "keyPattern": {
+                      "senderId": 1,
+                      "createdAt": -1,
+                      "_id": 1
+                    },
+                    "indexName": "senderId_1_createdAt_-1__id_1",
+                    "isMultiKey": false,
+                    "multiKeyPaths": {
+                      "senderId": [],
+                      "createdAt": [],
+                      "_id": []
+                    },
+                    "isUnique": false,
+                    "isSparse": false,
+                    "isPartial": false,
+                    "indexVersion": 2,
+                    "direction": "forward",
+                    "indexBounds": {
+                      "senderId": [
+                        "[\"student-88\", \"student-88\"]"
+                      ],
+                      "createdAt": [
+                        "[MaxKey, MinKey]"
+                      ],
+                      "_id": [
+                        "[MinKey, MaxKey]"
+                      ]
+                    },
+                    "keysExamined": 14,
+                    "seeks": 1,
+                    "dupsTested": 0,
+                    "dupsDropped": 0
+                  },
+                  {
+                    "stage": "IXSCAN",
+                    "nReturned": 7,
+                    "executionTimeMillisEstimate": 0,
+                    "works": 7,
+                    "advanced": 7,
+                    "needTime": 0,
+                    "needYield": 0,
+                    "saveState": 0,
+                    "restoreState": 0,
+                    "isEOF": 0,
+                    "keyPattern": {
+                      "recipientId": 1,
+                      "createdAt": -1,
+                      "_id": 1
+                    },
+                    "indexName": "recipientId_1_createdAt_-1__id_1",
+                    "isMultiKey": false,
+                    "multiKeyPaths": {
+                      "recipientId": [],
+                      "createdAt": [],
+                      "_id": []
+                    },
+                    "isUnique": false,
+                    "isSparse": false,
+                    "isPartial": false,
+                    "indexVersion": 2,
+                    "direction": "forward",
+                    "indexBounds": {
+                      "recipientId": [
+                        "[\"student-88\", \"student-88\"]"
+                      ],
+                      "createdAt": [
+                        "[MaxKey, MinKey]"
+                      ],
+                      "_id": [
+                        "[MinKey, MaxKey]"
+                      ]
+                    },
+                    "keysExamined": 7,
+                    "seeks": 1,
+                    "dupsTested": 0,
+                    "dupsDropped": 0
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "group": {
+        "returned": 28,
+        "documents": 28,
+        "keys": 28,
+        "medianMs": 1.8,
+        "plan": {
+          "isCached": false,
+          "stage": "FETCH",
+          "nReturned": 28,
+          "executionTimeMillisEstimate": 0,
+          "works": 29,
+          "advanced": 28,
+          "needTime": 0,
+          "needYield": 0,
+          "saveState": 0,
+          "restoreState": 0,
+          "isEOF": 1,
+          "docsExamined": 28,
+          "alreadyHasObj": 0,
+          "inputStage": {
+            "stage": "IXSCAN",
+            "nReturned": 28,
+            "executionTimeMillisEstimate": 0,
+            "works": 29,
+            "advanced": 28,
+            "needTime": 0,
+            "needYield": 0,
+            "saveState": 0,
+            "restoreState": 0,
+            "isEOF": 1,
+            "keyPattern": {
+              "groupId": 1,
+              "status": 1
+            },
+            "indexName": "groupId_1_status_1",
+            "isMultiKey": false,
+            "multiKeyPaths": {
+              "groupId": [],
+              "status": []
+            },
+            "isUnique": false,
+            "isSparse": false,
+            "isPartial": false,
+            "indexVersion": 2,
+            "direction": "forward",
+            "indexBounds": {
+              "groupId": [
+                "[\"group-62\", \"group-62\"]"
+              ],
+              "status": [
+                "[MinKey, MaxKey]"
+              ]
+            },
+            "keysExamined": 28,
+            "seeks": 1,
+            "dupsTested": 0,
+            "dupsDropped": 0
+          }
+        }
+      },
+      "writeMedianMsPer1000": 62,
+      "indexBytes": 6254592
+    }
+  }
+}

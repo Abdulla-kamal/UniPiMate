@@ -1,0 +1,675 @@
+{
+  "info": {
+    "name": "UniPiMate • Build an LSMSDB team",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Start DemoSession and set baseUrl to the URL printed by Maven. Run the entire collection in order. This creates two disposable student profiles and one team. Use only a local demo session."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01  Check both databases",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^http:\\/\\/127\\.0\\.0\\.1:\\d+\\/api$/.test(pm.variables.get(\"baseUrl\"))) throw Error(\"Set baseUrl to the local DemoSession URL\");",
+              "pm.variables.set(\"run\", pm.variables.replaceIn(\"{{$guid}}\"));",
+              "pm.variables.set(\"pass\", pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json();",
+              "pm.test(\"Check result.status\", () => pm.expect(result.status).to.eql(\"UP\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02  Register owner",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"owner-{{run}}@example.org\",\n  \"password\": \"{{pass}}\",\n  \"name\": \"Ada\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const result = pm.response.json();",
+              "pm.variables.set(\"ownerId\", result.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03  Sign in as owner",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"owner-{{run}}@example.org\",\n  \"password\": \"{{pass}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json();",
+              "pm.variables.set(\"ownerToken\", result.accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04  Register candidate",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"candidate-{{run}}@example.org\",\n  \"password\": \"{{pass}}\",\n  \"name\": \"Luca\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const result = pm.response.json();",
+              "pm.variables.set(\"candidateId\", result.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05  Sign in as candidate",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"candidate-{{run}}@example.org\",\n  \"password\": \"{{pass}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json();",
+              "pm.variables.set(\"candidateToken\", result.accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06  Locate LSMSDB",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/courses?name=multi-structured",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json();",
+              "pm.variables.set(\"course\", result.find(c => c.code === \"UNIPI-76084\").id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07  Find database systems in Italian",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/skills?language=it&name=sistemi%20di%20gestione%20di%20database&size=100",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json();",
+              "pm.variables.set(\"dbSkill\", result.find(s => s.name === \"sistemi di gestione di database\").id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08  Find data mining",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/skills?name=data%20mining&size=100",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{candidateToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json();",
+              "pm.variables.set(\"mining\", result.find(s => s.name === \"data mining\").id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09  Complete owner profile",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"courseIds\": [\n    \"{{course}}\"\n  ],\n  \"skillIds\": [\n    \"{{dbSkill}}\"\n  ],\n  \"languages\": [\n    \"Italian\"\n  ],\n  \"availability\": [\n    \"Monday\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json();",
+              "pm.test(\"Check result.profileComplete\", () => pm.expect(result.profileComplete).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10  Complete candidate profile",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{candidateToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"courseIds\": [\n    \"{{course}}\"\n  ],\n  \"skillIds\": [\n    \"{{mining}}\"\n  ],\n  \"languages\": [\n    \"Italian\"\n  ],\n  \"availability\": [\n    \"Monday\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json();",
+              "pm.test(\"Check result.profileComplete\", () => pm.expect(result.profileComplete).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11  Create a two-person team",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/groups",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Mining course trends\",\n  \"courseId\": \"{{course}}\",\n  \"requiredSkillIds\": [\n    \"{{dbSkill}}\",\n    \"{{mining}}\"\n  ],\n  \"maxMembers\": 2\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const result = pm.response.json();",
+              "pm.variables.set(\"group\", result.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12  Check 50% coverage",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/groups/{{group}}/skill-gaps",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const attempts = Number(pm.variables.get(pm.info.requestId) || 0);",
+              "if ((pm.response.code === 503) && attempts < 12) {",
+              "    pm.variables.set(pm.info.requestId, attempts + 1);",
+              "    setTimeout(() => pm.execution.setNextRequest(pm.info.requestId), 500);",
+              "} else {",
+              "    pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "    const result = pm.response.json();",
+              "    pm.test(\"Check result.coveragePercentage\", () => pm.expect(result.coveragePercentage).to.eql(50));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13  Rank eligible students",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/groups/{{group}}/recommendations/students",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const attempts = Number(pm.variables.get(pm.info.requestId) || 0);",
+              "if ((pm.response.code === 200 && !pm.response.json().length) && attempts < 12) {",
+              "    pm.variables.set(pm.info.requestId, attempts + 1);",
+              "    setTimeout(() => pm.execution.setNextRequest(pm.info.requestId), 500);",
+              "} else {",
+              "    pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "    const result = pm.response.json();",
+              "    pm.test(\"Check result[0].score\", () => pm.expect(result[0].score).to.eql(100));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14  Recommend the group to Luca",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/recommendations/groups",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{candidateToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json();",
+              "pm.test(\"Check result[0].score\", () => pm.expect(result[0].score).to.eql(100));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15  Deny student access to admin data",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/admin/analytics",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{candidateToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16  Request to join",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/groups/{{group}}/join-requests",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{candidateToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const result = pm.response.json();",
+              "pm.variables.set(\"invitation\", result.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17  Accept the request",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/invitations/{{invitation}}/accept",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json();",
+              "pm.test(\"Check result.status\", () => pm.expect(result.status).to.eql(\"ACCEPTED\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18  Repeat acceptance safely",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/invitations/{{invitation}}/accept",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json();",
+              "pm.test(\"Check result.status\", () => pm.expect(result.status).to.eql(\"ACCEPTED\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19  Verify both skills covered",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/groups/{{group}}/skill-gaps",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const attempts = Number(pm.variables.get(pm.info.requestId) || 0);",
+              "if ((pm.response.code === 503) && attempts < 12) {",
+              "    pm.variables.set(pm.info.requestId, attempts + 1);",
+              "    setTimeout(() => pm.execution.setNextRequest(pm.info.requestId), 500);",
+              "} else {",
+              "    pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "    const result = pm.response.json();",
+              "    pm.test(\"Check result.coveragePercentage\", () => pm.expect(result.coveragePercentage).to.eql(100));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20  Inspect team analytics",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/analytics/groups/{{group}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json();",
+              "pm.test(\"Check result.members\", () => pm.expect(result.members).to.eql(2));",
+              "pm.test(\"Check result.openSeats\", () => pm.expect(result.openSeats).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21  Inspect Luca's dashboard",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/analytics/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{candidateToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json();",
+              "pm.test(\"Check result.memberships\", () => pm.expect(result.memberships).to.eql(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "22  Archive the team",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/groups/{{group}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "23  Check retained history",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/invitations/history?type=JOIN_REQUEST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{candidateToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json();",
+              "pm.test(\"Check result[0].status\", () => pm.expect(result[0].status).to.eql(\"ACCEPTED\"));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
