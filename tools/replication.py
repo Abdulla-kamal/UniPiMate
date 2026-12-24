@@ -12,11 +12,13 @@ DATABASE = "unipimate_probe_" + uuid.uuid4().hex
 REPORT = {"utc": datetime.now(timezone.utc).isoformat()}
 
 
+# Run a local Compose command with a timeout and stop on command failure.
 def docker(*args):
     return subprocess.run(["docker", "compose", *args], check=True, timeout=60,
                           stdout=subprocess.PIPE, text=True).stdout.strip()
 
 
+# Connect directly to one member to observe its own state without automatic retries.
 def mongo(service, script):
     uri = (f"mongodb://127.0.0.1:{PORTS[service]}/{DATABASE}?directConnection=true"
            "&serverSelectionTimeoutMS=4000&retryWrites=false&readPreference=secondaryPreferred")
@@ -24,6 +26,7 @@ def mongo(service, script):
     return json.loads(result.splitlines()[-1])
 
 
+# Identify the primary only after confirming all three expected voters are healthy.
 def healthy_primary():
     status = mongo("mongo1", """
         const s = rs.status();
@@ -39,10 +42,12 @@ def healthy_primary():
     return next(m[0].split(":")[0] for m in members if m[2] == "PRIMARY")
 
 
+# Measure elapsed milliseconds with a clock unaffected by wall-clock changes.
 def elapsed(start):
     return round(1000 * (time.monotonic() - start))
 
 
+# Pause the primary for an election, then a second voter to test quorum loss.
 def experiment(first):
     secondaries = [host for host in PORTS if host != first]
     paused = []
@@ -70,6 +75,7 @@ def experiment(first):
         """.replace("OTHER", f"{secondaries[1]}:{PORTS[secondaries[1]]}"))
         REPORT["pauseToConfirmedWriteMs"] = elapsed(start)
         leader = result["primary"]
+        # Accept a replacement only if it was one of the original secondary members.
         if leader not in secondaries:
             raise RuntimeError("Unexpected replacement primary")
         REPORT["replacementPrimary"] = leader
@@ -95,6 +101,7 @@ def experiment(first):
         """)
         REPORT["minorityProbeMs"] = elapsed(start)
         REPORT["minority"] = minority
+        # Verify that the remaining member stepped down and refused the write.
         if minority["state"] != 2 or minority["writeError"] != 10107:
             raise RuntimeError(f"Unexpected minority result {minority}")
     finally:
@@ -106,6 +113,7 @@ def experiment(first):
                 print("Check docker compose unpause", service, flush=True)
 
 
+# Run a health check by default. Interrupt local writes only with the explicit flag.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pause-local-rs0", action="store_true", help="temporarily interrupt local writes")
@@ -115,6 +123,7 @@ def main():
     if not args.pause_local_rs0:
         return
     REPORT["initialPrimary"] = first
+    # Write a majority-acknowledged marker before pausing any member.
     if not mongo(first, """
         if (db.getCollectionNames().length) throw Error("Probe database must be empty");
         print(JSON.stringify(db.markers.insertOne({_id:1},
@@ -124,6 +133,7 @@ def main():
     try:
         experiment(first)
     finally:
+        # Wait for all three members to recover even if part of the experiment failed.
         start = time.monotonic()
         while True:
             try:
@@ -135,11 +145,13 @@ def main():
                 time.sleep(1)
         REPORT["finalPrimary"] = final
         REPORT["resumeToHealthyMs"] = elapsed(start)
+        # Read each member directly to check which acknowledged writes survived.
         REPORT["markers"] = {host: mongo(host, """
             print(JSON.stringify(db.markers.find().sort({_id:1}).toArray().map(m => m._id)));
         """) for host in PORTS}
         if not mongo(final, 'print(JSON.stringify(db.markers.drop()))'):
             raise RuntimeError("Probe cleanup failed for " + DATABASE)
+    # Require both markers on every member before saving the report.
     if any(ids != [1, 2] for ids in REPORT["markers"].values()):
         raise RuntimeError("Unexpected replica contents")
     output = Path("target/replication.json")

@@ -22,6 +22,7 @@ import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 import static org.springframework.http.HttpStatus.*;
 
+// Search the catalogue and keep graph updates paired with catalogue edits.
 @Service
 public class CatalogueService {
     private final CourseRepository courses;
@@ -29,6 +30,7 @@ public class CatalogueService {
     private final MongoTemplate mongo;
     private final SyncEvents events;
 
+    // Use repositories for individual records and MongoTemplate for filtered searches.
     public CatalogueService(CourseRepository courses, SkillRepository skills, MongoTemplate mongo, SyncEvents events) {
         this.courses = courses;
         this.skills = skills;
@@ -36,6 +38,7 @@ public class CatalogueService {
         this.events = events;
     }
 
+    // Treat search text literally and sort matching courses by name.
     private Query search(String name, Pageable page) {
         Query filter = new Query();
         if (name != null && !name.isBlank()) {
@@ -44,10 +47,12 @@ public class CatalogueService {
         return Lists.page(filter.with(Sort.by("name")), page);
     }
 
+    // Return one page of courses in the API format.
     public List<CourseView> courses(String name, Pageable page) {
         return mongo.find(search(name, page), Course.class).stream().map(CourseView::from).toList();
     }
 
+    // Search the original skill and the requested translation, including aliases.
     public List<SkillView> skills(String name, String language, Pageable page) {
         String prefix = "translations." + language + ".";
         Query filter = new Query();
@@ -58,20 +63,24 @@ public class CatalogueService {
                     where(prefix + "name").regex(term, "i"), where(prefix + "aliases").regex(term, "i"),
                     where(prefix + "description").regex(term, "i")));
         }
+        // Fetch just the requested language to keep multilingual responses small.
         filter.fields().include("name", "sourceId", "description", "classification", "translations." + language);
         filter.with(Sort.by("name"));
         return mongo.find(Lists.page(filter, page), Skill.class).stream()
                 .map(skill -> SkillView.from(skill, language)).toList();
     }
 
+    // Resolve a course ID or report a missing course.
     public Course course(String id) {
         return courses.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Course not found"));
     }
 
+    // Resolve a skill ID or report a missing skill.
     public Skill skill(String id) {
         return skills.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Skill not found"));
     }
 
+    // Insert the course and queue its Neo4j node in one transaction.
     @Transactional("mongoTransactionManager")
     public CourseView createCourse(NewCourse input) {
         var course = courses.insert(new Course(input.code().strip(), input.academicYear().strip(),
@@ -80,6 +89,7 @@ public class CatalogueService {
         return CourseView.from(course);
     }
 
+    // Insert the skill and queue its Neo4j node in one transaction.
     @Transactional("mongoTransactionManager")
     public SkillView createSkill(NewSkill input) {
         var skill = skills.insert(new Skill(input.sourceId().strip(), input.name().strip(),
@@ -88,6 +98,7 @@ public class CatalogueService {
         return SkillView.from(skill);
     }
 
+    // Change only the supplied course fields and queue the saved version.
     @Transactional("mongoTransactionManager")
     public CourseView updateCourse(String id, CourseEdit input) {
         Course course = course(id);
@@ -97,6 +108,7 @@ public class CatalogueService {
         return CourseView.from(course);
     }
 
+    // Apply the skill edits and queue the saved version for matching.
     @Transactional("mongoTransactionManager")
     public SkillView updateSkill(String id, SkillEdit input) {
         Skill skill = skill(id);
@@ -105,6 +117,7 @@ public class CatalogueService {
         return SkillView.from(skill);
     }
 
+    // Delete an unused course and queue removal of its graph node.
     @Transactional("mongoTransactionManager")
     public void deleteCourse(String id) {
         Course course = course(id);
@@ -113,6 +126,7 @@ public class CatalogueService {
         events.deleted(COURSE, course);
     }
 
+    // Delete an unused skill and queue removal of its graph node.
     @Transactional("mongoTransactionManager")
     public void deleteSkill(String id) {
         Skill skill = skill(id);
@@ -121,6 +135,7 @@ public class CatalogueService {
         events.deleted(SKILL, skill);
     }
 
+    // Protect references in student profiles and all teams, including archived ones.
     private void checkUnused(String id, String profileField, String groupField) {
         if (mongo.exists(query(where(profileField).is(id)), User.class)
                 || mongo.exists(query(where(groupField).is(id)), ProjectGroup.class)) {

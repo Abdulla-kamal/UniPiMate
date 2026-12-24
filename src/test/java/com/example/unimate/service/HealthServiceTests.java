@@ -11,12 +11,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
+// Simulate database failures with mocks so the local services stay online.
 class HealthServiceTests {
     private final MongoTemplate mongo = mock(MongoTemplate.class);
     private final Driver driver = mock(Driver.class);
     private final GraphConstraints constraints = mock(GraphConstraints.class);
     private final HealthController controller = new HealthController(new HealthService(mongo, driver, constraints));
 
+    // A graph outage should leave the main API available with a degraded status.
     @Test
     void graphOutageDegradesOnlyGraphFeatures() {
         doThrow(new ServiceUnavailableException("internal detail")).when(driver).verifyConnectivity();
@@ -26,6 +28,7 @@ class HealthServiceTests {
         assertThat(result.getBody().graphAvailable()).isFalse();
     }
 
+    // A failed MongoDB ping should return HTTP 503 even if the graph is ready.
     @Test
     void mongoOutageMakesServiceUnavailable() {
         when(mongo.executeCommand(anyString())).thenThrow(new IllegalStateException("internal detail"));

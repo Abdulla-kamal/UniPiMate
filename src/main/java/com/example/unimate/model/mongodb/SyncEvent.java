@@ -17,10 +17,12 @@ public class SyncEvent extends BaseDocument {
     private AggregateType aggregateType;
     @NotBlank
     private String aggregateId;
+    // Track the source document's version separately from this event's own version.
     @PositiveOrZero
     private long aggregateVersion;
     @NotNull
     private SyncOperation operation;
+    // New events are ready immediately. The worker updates attempts and the next eligible time.
     @NotNull
     private SyncStatus status = SyncStatus.PENDING;
     @PositiveOrZero
@@ -29,6 +31,7 @@ public class SyncEvent extends BaseDocument {
     private Instant nextAttemptAt = Instant.now();
     private String lastError;
 
+    // Store the affected document's identity and intended graph change for later delivery.
     public SyncEvent(AggregateType aggregateType, String aggregateId, long aggregateVersion,
                      SyncOperation operation) {
         this.aggregateType = aggregateType;
@@ -37,6 +40,7 @@ public class SyncEvent extends BaseDocument {
         this.operation = operation;
     }
 
+    // Expose the source reference and retry state used by the worker.
     public AggregateType getAggregateType() { return aggregateType; }
     public String getAggregateId() { return aggregateId; }
     public long getAggregateVersion() { return aggregateVersion; }

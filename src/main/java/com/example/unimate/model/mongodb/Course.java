@@ -3,6 +3,7 @@ package com.example.unimate.model.mongodb;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+// Store one offering of a course for a specific academic year.
 @Document("courses")
 public class Course extends BaseDocument {
     @NotBlank
@@ -14,6 +15,7 @@ public class Course extends BaseDocument {
     private String description;
     private String sourceUrl;
 
+    // Set the course identity and display details when creating the offering.
     public Course(String code, String academicYear, String name, String description) {
         this.code = code;
         this.academicYear = academicYear;
@@ -21,6 +23,7 @@ public class Course extends BaseDocument {
         this.description = description;
     }
 
+    // Expose the course identity and allow corrections to the descriptive fields.
     public String getCode() { return code; }
     public String getAcademicYear() { return academicYear; }
     public String getName() { return name; }

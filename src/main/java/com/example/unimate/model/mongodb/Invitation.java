@@ -10,6 +10,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+// Keep one history document for each invitation or join request.
 @Document("invitations")
 public class Invitation extends BaseDocument {
     @NotNull
@@ -22,10 +23,12 @@ public class Invitation extends BaseDocument {
     private String recipientId;
     @NotBlank
     private String groupId;
+    // The candidate is always the prospective member, whichever side sent the message.
     @NotBlank
     private String candidateId;
     private Instant respondedAt;
 
+    // Record both participants and derive a shared key for duplicate checks.
     public Invitation(InvitationType type, String senderId, String recipientId, String groupId) {
         this.type = type;
         this.senderId = senderId;
@@ -34,11 +37,13 @@ public class Invitation extends BaseDocument {
         this.candidateId = type == InvitationType.INVITATION ? recipientId : senderId;
     }
 
+    // Prevent a student from sending an invitation or request to themselves.
     @AssertTrue(message = "The sender and recipient must be different students")
     public boolean isDirectionValid() {
         return !Objects.equals(senderId, recipientId);
     }
 
+    // Resolve a pending interaction only once and record when it happened.
     public void resolve(InvitationStatus decision, Instant when) {
         if (status != InvitationStatus.PENDING || decision == null || decision == InvitationStatus.PENDING) {
             throw new IllegalStateException("Invalid invitation transition");
@@ -47,6 +52,7 @@ public class Invitation extends BaseDocument {
         status = decision;
     }
 
+    // Expose the participants, status and response time for decisions and history.
     public InvitationType getType() { return type; }
     public InvitationStatus getStatus() { return status; }
     public String getSenderId() { return senderId; }

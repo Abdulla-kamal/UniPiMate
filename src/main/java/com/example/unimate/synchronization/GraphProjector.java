@@ -13,12 +13,14 @@ import org.springframework.data.neo4j.core.Neo4jClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+// Rebuild Neo4j nodes and relationships from the current MongoDB documents.
 @Component
 public class GraphProjector {
     private final MongoTemplate mongo;
     private final Neo4jClient graph;
     private final ProjectGroupNodeRepository groups;
 
+    // Read MongoDB with the template and write graph nodes and memberships through Neo4j.
     public GraphProjector(MongoTemplate mongo, Neo4jClient graph, ProjectGroupNodeRepository groups) {
         this.mongo = mongo;
         this.graph = graph;
@@ -37,6 +39,7 @@ public class GraphProjector {
         }
     }
 
+    // Remove a deleted course or refresh its name, year and source version.
     private void course(String id) {
         Course course = mongo.findById(id, Course.class);
         if (course == null) {
@@ -50,6 +53,7 @@ public class GraphProjector {
                 "year", course.getAcademicYear(), "version", course.getVersion())).run();
     }
 
+    // Keep the skill ID, name and version in Neo4j. Translations stay in MongoDB.
     private void skill(String id) {
         Skill skill = mongo.findById(id, Skill.class);
         if (skill == null) {
@@ -62,6 +66,7 @@ public class GraphProjector {
                 """).bindAll(Map.of("id", id, "name", skill.getName(), "version", skill.getVersion())).run();
     }
 
+    // Only student accounts have profile nodes in the graph.
     private void student(String id) {
         User user = mongo.findById(id, User.class);
         if (!(user instanceof Student student)) {
@@ -80,6 +85,7 @@ public class GraphProjector {
                 "complete", student.isProfileComplete(), "languages", normalize(student.getLanguages()),
                 "availability", normalize(student.getAvailability()), "version", student.getVersion())).run();
 
+        // Rebuild enrollment from the student's current course IDs.
         link(id, student.getCourseIds(), """
                 MATCH (s:Student {studentId: $id})
                 UNWIND $ids AS courseId
@@ -87,6 +93,7 @@ public class GraphProjector {
                 MERGE (s)-[:ENROLLED_IN]->(c)
                 RETURN count(c)
                 """);
+        // Rebuild skill links from the student's current skill IDs.
         link(id, student.getSkillIds(), """
                 MATCH (s:Student {studentId: $id})
                 UNWIND $ids AS skillId
@@ -96,12 +103,14 @@ public class GraphProjector {
                 """);
     }
 
+    // Remove missing or archived teams from the graph, including their relationships.
     private void group(String id) {
         ProjectGroup group = mongo.findById(id, ProjectGroup.class);
         if (group == null || group.getStatus() == GroupStatus.ARCHIVED) {
             graph.query("MATCH (g:ProjectGroup {groupId: $id}) DETACH DELETE g").bind(id).to("id").run();
             return;
         }
+        // Refresh team properties and clear old course and skill links before rebuilding.
         graph.query("""
                 MERGE (g:ProjectGroup {groupId: $id})
                 SET g.name = $name, g.maxMembers = $capacity, g.status = $status, g.sourceVersion = $version
@@ -111,6 +120,7 @@ public class GraphProjector {
                 """).bindAll(Map.of("id", id, "name", group.getName(), "capacity", group.getMaxMembers(),
                 "status", group.getStatus().name(), "version", group.getVersion())).run();
 
+        // Link the team to the one course identified by courseId.
         link(id, Set.of(group.getCourseId()), """
                 MATCH (g:ProjectGroup {groupId: $id})
                 UNWIND $ids AS courseId
@@ -118,6 +128,7 @@ public class GraphProjector {
                 MERGE (g)-[:FOR_COURSE]->(c)
                 RETURN count(c)
                 """);
+        // Link each required skill so the graph can calculate what is missing.
         link(id, group.getRequiredSkillIds(), """
                 MATCH (g:ProjectGroup {groupId: $id})
                 UNWIND $ids AS skillId
@@ -125,9 +136,11 @@ public class GraphProjector {
                 MERGE (g)-[:NEEDS_SKILL]->(k)
                 RETURN count(k)
                 """);
+        // Replace the roster and roll back if any student node is missing.
         if (!groups.replaceMembers(id, group.getMemberIds())) throw new MissingDependency();
     }
 
+    // Compare the number of links created or matched with the requested IDs.
     private void link(String id, Set<String> ids, String cypher) {
         if (ids.isEmpty()) return;
         long linked = graph.query(cypher).bind(id).to("id").bind(List.copyOf(ids)).to("ids")
@@ -136,9 +149,11 @@ public class GraphProjector {
         if (linked != ids.size()) throw new MissingDependency();
     }
 
+    // Normalize case and spaces so language and time comparisons are consistent.
     private List<String> normalize(Set<String> values) {
         return values.stream().map(value -> value.strip().toLowerCase(Locale.ROOT)).distinct().sorted().toList();
     }
 
+    // Tell the worker to retry after the missing graph nodes are available.
     static class MissingDependency extends RuntimeException {}
 }

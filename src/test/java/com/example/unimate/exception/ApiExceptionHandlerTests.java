@@ -17,21 +17,27 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+// Check how the error handler responds without connecting to a database.
 class ApiExceptionHandlerTests {
+    // Require one field so a missing value triggers validation.
     record Input(@NotBlank String name) {}
 
+    // Use a small test controller to exercise both validation and database errors.
     @TestComponent
     @RestController
     static class TestController {
+        // Valid input reaches a simulated duplicate key error containing private details.
         @PostMapping("/validate")
         void validate(@Valid @RequestBody Input input) {
             throw new DuplicateKeyException("sensitive database detail");
         }
     }
 
+    // Attach the application's real exception handler to the test controller.
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new TestController())
             .setControllerAdvice(new ApiExceptionHandler()).build();
 
+    // Check the invalid field name and the separate malformed JSON response.
     @Test
     void returnsStructuredValidationErrors() throws Exception {
         mvc.perform(post("/validate").contentType(MediaType.APPLICATION_JSON).content("{}"))
@@ -42,6 +48,7 @@ class ApiExceptionHandlerTests {
                 .andExpect(jsonPath("$.status").value(400));
     }
 
+    // A conflict must return 409 without disclosing the database error text.
     @Test
     void conflictsDoNotLeakDatabaseDetails() throws Exception {
         mvc.perform(post("/validate").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Ada\"}"))

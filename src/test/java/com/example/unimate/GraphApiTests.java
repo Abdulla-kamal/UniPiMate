@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
+// Verify that graph updates and recommendations agree with the MongoDB source.
 class GraphApiTests extends ApiTestSupport {
     @Autowired SyncWorker worker;
     @Autowired GraphProjector projector;
@@ -35,6 +36,7 @@ class GraphApiTests extends ApiTestSupport {
     @Autowired ProjectGroupNodeRepository groups;
     @Autowired CatalogueImporter importer;
 
+    // Remove only nodes identified by this test database's events.
     @AfterEach
     void cleanGraph() {
         assertThat(mongo.getDb().getName()).isEqualTo(DATABASE);
@@ -47,6 +49,7 @@ class GraphApiTests extends ApiTestSupport {
         mongo.remove(new Query(), SyncEvent.class);
     }
 
+    // Run one batch and check that no events are waiting, claimed or failed.
     private void sync() {
         worker.runBatch();
         assertThat(worker.status().pending()).isZero();
@@ -54,10 +57,12 @@ class GraphApiTests extends ApiTestSupport {
         assertThat(worker.status().failed()).isZero();
     }
 
+    // Count nodes or relationships for a specific test ID using Cypher.
     private long count(String cypher, String id) {
         return graph.query(cypher).bind(id).to("id").fetchAs(Long.class).one().orElseThrow();
     }
 
+    // Import a small multilingual catalogue twice to check that existing rows are skipped.
     @Test
     void importOnceAndFindByTranslation(@TempDir Path directory) throws Exception {
         Files.writeString(directory.resolve("courses.jsonl"), """
@@ -68,6 +73,7 @@ class GraphApiTests extends ApiTestSupport {
                  "translations":{"it":{"name":"Scavo","description":"Scavare con cura","aliases":["sterramento"]}}}
                 """.replace("\n", ""));
 
+        // Check the second import adds nothing and both initial events completed.
         assertThat(importer.load(directory)).isEqualTo(2);
         assertThat(importer.load(directory)).isZero();
         assertThat(worker.status().pending()).isZero();
@@ -77,6 +83,7 @@ class GraphApiTests extends ApiTestSupport {
         assertThat(count("MATCH (c:Course {courseId: $id, sourceVersion: 0}) RETURN count(c)",
                 course.get("id").asString())).isOne();
 
+        // Search by an Italian alias and description and check language fallback.
         var skill = call(200, "GET", "/skills?language=it&name=STERRAMENTO", admin, null).get(0);
         assertThat(skill.get("name").asString()).isEqualTo("Scavo");
         String id = skill.get("id").asString();
@@ -88,6 +95,7 @@ class GraphApiTests extends ApiTestSupport {
         call(400, "GET", "/skills?language=it.name", admin, null);
     }
 
+    // Test rollback, retry and replay when events arrive in the wrong order.
     @Test
     void missingDependenciesRollBackThenRecoverAndReplay() throws Exception {
         String course = course();
@@ -103,6 +111,7 @@ class GraphApiTests extends ApiTestSupport {
         assertThat(worker.status().lastError()).isEqualTo("MissingDependency");
         assertThat(count(countGroup, group)).isZero();
         call(403, "GET", "/admin/sync", owner.token(), null);
+        // Retry once the missing nodes exist and verify there is exactly one team node.
         call(200, "GET", "/admin/sync", admin, null);
         call(202, "POST", "/admin/sync/retry", admin, null);
         sync();
@@ -114,6 +123,7 @@ class GraphApiTests extends ApiTestSupport {
         sync();
         assertThat(count("MATCH (:Student)-[r:MEMBER_OF]->(:ProjectGroup {groupId: $id}) RETURN count(r)", group)).isOne();
 
+        // Replaying a pre-archive event must respect the current archived state.
         var old = mongo.findOne(filter, SyncEvent.class);
         call(204, "DELETE", "/groups/" + group, owner.token(), null);
         sync();
@@ -121,10 +131,12 @@ class GraphApiTests extends ApiTestSupport {
         assertThat(count(countGroup, group)).isZero();
     }
 
+    // Test a graph outage and then repair a missing node by replaying completed events.
     @Test
     void unavailableGraphRetainsEventsAndReconciliationRestoresMissingNodes() throws Exception {
         String id = course();
         String countCourse = "MATCH (c:Course {courseId: $id}) RETURN count(c)";
+        // Point only this worker at an unreachable address. The real graph stays online.
         try (var offline = GraphDatabase.driver("bolt://127.0.0.1:1", AuthTokens.none())) {
             var unavailable = new GraphProjector(mongo, Neo4jClient.create(offline), groups);
             new SyncWorker(mongo, unavailable, constraints).runBatch();
@@ -132,6 +144,7 @@ class GraphApiTests extends ApiTestSupport {
         assertThat(worker.status().failed()).isOne();
         assertThat(count(countCourse, id)).isZero();
         call(200, "GET", "/courses/" + id, admin, null);
+        // Measure recovery from the admin retry request until the node is visible.
         long start = System.nanoTime();
         call(202, "POST", "/admin/sync/retry", admin, null);
         sync();
@@ -140,15 +153,18 @@ class GraphApiTests extends ApiTestSupport {
         call(200, "PATCH", "/admin/courses/" + id, admin, Map.of("name", "Updated course"));
         sync();
         assertThat(count("MATCH (c:Course {courseId: $id, name:'Updated course'}) RETURN count(c)", id)).isOne();
+        // Remove the graph copy only, then verify reconciliation rebuilds it from MongoDB.
         graph.query("MATCH (c:Course {courseId: $id}) DELETE c").bind(id).to("id").run();
         call(202, "POST", "/admin/sync/reconcile", admin, null);
         sync();
         assertThat(count(countCourse, id)).isOne();
+        // Deleting the source should remove the node on the next batch.
         call(204, "DELETE", "/admin/courses/" + id, admin, null);
         sync();
         assertThat(count(countCourse, id)).isZero();
     }
 
+    // Check that students cannot run admin operations and anonymous callers cannot get matches.
     @Test
     void studentCannotReplaySyncOrChangeCatalogues() throws Exception {
         Actor actor = register();
@@ -159,6 +175,7 @@ class GraphApiTests extends ApiTestSupport {
         call(401, "GET", "/recommendations/groups", null, null);
     }
 
+    // Replacing a student's skills must preserve the separate team membership.
     @Test
     void profileChangesReplaceEdgesAndPreserveMembership() throws Exception {
         String course = course();
@@ -167,6 +184,7 @@ class GraphApiTests extends ApiTestSupport {
         Actor owner = student(course, skill);
         group(owner, course, skill);
         sync();
+        // Replay the original event after editing the profile to check that old skills stay removed.
         var original = mongo.findOne(query(where("aggregateId").is(owner.id())), SyncEvent.class);
         call(200, "PATCH", "/me", owner.token(), Map.of("skillIds", List.of(other)));
         sync();
@@ -176,11 +194,13 @@ class GraphApiTests extends ApiTestSupport {
         assertThat(count("MATCH (s:Student {studentId: $id})-[r:MEMBER_OF]->() RETURN count(r)", owner.id())).isOne();
     }
 
+    // Change the matching attributes while keeping the student's enrollment.
     private void profile(Actor actor, List<String> skills, List<String> languages, List<String> slots) throws Exception {
         call(200, "PATCH", "/me", actor.token(), Map.of(
                 "skillIds", skills, "languages", languages, "availability", slots));
     }
 
+    // Compare student rankings, team rankings and the team's skill coverage.
     @Test
     void matchesInBothDirectionsAndReportsCoverage() throws Exception {
         String course = course();
@@ -191,6 +211,7 @@ class GraphApiTests extends ApiTestSupport {
         call(200, "PATCH", "/admin/skills/" + spring, admin, Map.of("name", "Spring Boot"));
         call(200, "PATCH", "/admin/skills/" + mongodb, admin, Map.of("name", "MongoDB"));
         call(200, "PATCH", "/admin/skills/" + neo4j, admin, Map.of("name", "Neo4j"));
+        // Give the candidates both missing skills, one missing skill or neither.
         Actor owner = student(course, java);
         Actor both = student(course, mongodb);
         Actor one = student(course, neo4j);
@@ -207,6 +228,7 @@ class GraphApiTests extends ApiTestSupport {
         sync();
 
         var ranked = call(200, "GET", candidates, owner.token(), null);
+        // The candidate covering both gaps scores 100. Covering one of the two scores 50.
         assertThat(ranked.size()).isEqualTo(2);
         assertThat(ranked.get(0).get("studentId").asString()).isEqualTo(both.id());
         assertThat(ranked.get(0).get("score").asDouble()).isEqualTo(100);
@@ -223,6 +245,7 @@ class GraphApiTests extends ApiTestSupport {
         assertThat(call(200, "GET", "/recommendations/groups", neither.token(), null).size()).isZero();
 
         var coverage = call(200, "GET", gaps, owner.token(), null);
+        // The team currently covers two of four requirements, regardless of candidate scores.
         assertThat(coverage.get("skills").size()).isEqualTo(4);
         assertThat(coverage.get("coveredCount").asInt()).isEqualTo(2);
         assertThat(coverage.get("missingCount").asInt()).isEqualTo(2);
@@ -231,6 +254,7 @@ class GraphApiTests extends ApiTestSupport {
         call(403, "GET", candidates, both.token(), null);
         call(403, "GET", "/recommendations/groups", admin, null);
 
+        // Accept the strongest candidate to fill the team and cover both gaps.
         String invitation = invite(group, owner, both);
         call(200, "POST", invitation + "/accept", both.token(), null);
         // Neo4j still shows the free seat. MongoDB must rule it out immediately.
@@ -242,6 +266,7 @@ class GraphApiTests extends ApiTestSupport {
         assertThat(call(200, "GET", "/recommendations/groups", one.token(), null).size()).isZero();
     }
 
+    // With every skill covered, rank by shared languages, time slots and finally stable IDs.
     @Test
     void allCoveredUsesLanguageThenTimeThenStableId() throws Exception {
         String course = course();
@@ -258,6 +283,7 @@ class GraphApiTests extends ApiTestSupport {
         String id = group(owner, course, skill);
         sync();
         var ranked = call(200, "GET", "/groups/" + id + "/recommendations/students", owner.token(), null);
+        // No gap means the score is null. A higher language count beats more shared time.
         assertThat(ranked.size()).isEqualTo(4);
         assertThat(ranked.get(0).get("score").isNull()).isTrue();
         assertThat(ranked.get(0).get("studentId").asString()).isEqualTo(first.id());
@@ -268,6 +294,7 @@ class GraphApiTests extends ApiTestSupport {
         assertThat(teams.get(0).get("missingSkills").size()).isZero();
     }
 
+    // Compare matches before and after the graph catches up with account and team changes.
     @Test
     void suspensionAndMembershipBlockResultsBeforeAndAfterSync() throws Exception {
         String course = course();
@@ -279,6 +306,7 @@ class GraphApiTests extends ApiTestSupport {
         String status = "/admin/students/" + candidate.id() + "/status";
         sync();
         assertThat(call(200, "GET", path, owner.token(), null).size()).isOne();
+        // Suspension should hide the candidate immediately, even before synchronization.
         call(200, "PATCH", status, admin, Map.of("status", "SUSPENDED"));
         assertThat(call(200, "GET", path, owner.token(), null).size()).isZero();
         call(403, "GET", "/recommendations/groups", candidate.token(), null);
@@ -287,6 +315,7 @@ class GraphApiTests extends ApiTestSupport {
         call(200, "PATCH", status, admin, Map.of("status", "ACTIVE"));
         sync();
         assertThat(call(200, "GET", path, owner.token(), null).size()).isOne();
+        // Joining another team for the course blocks recommendations in both directions.
         String other = group(candidate, course, skill);
         assertThat(call(200, "GET", path, owner.token(), null).size()).isZero();
         assertThat(call(200, "GET", "/recommendations/groups", candidate.token(), null).size()).isZero();

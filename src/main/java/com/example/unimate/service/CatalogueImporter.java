@@ -24,6 +24,7 @@ import tools.jackson.databind.ObjectMapper;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
+// Load the prepared catalogue in small batches that can be retried after a restart.
 @Service
 public class CatalogueImporter {
     private static final Logger log = LoggerFactory.getLogger(CatalogueImporter.class);
@@ -34,6 +35,7 @@ public class CatalogueImporter {
     private final GraphConstraints constraints;
     private final ObjectMapper json;
 
+    // Use the MongoDB transaction manager to commit each batch independently.
     public CatalogueImporter(MongoTemplate mongo, MongoTransactionManager manager,
                              Neo4jClient graph, GraphConstraints constraints, ObjectMapper json) {
         this.mongo = mongo;
@@ -43,10 +45,14 @@ public class CatalogueImporter {
         this.json = json;
     }
 
+    // Match each line of the skill file, including its language variants.
     record SkillRow(String sourceId, String name, String description, String classification,
                     Map<String, Skill.Translation> translations) {}
+
+    // A course code can appear again in a different academic year.
     record CourseRow(String code, String academicYear, String name, String description, String sourceUrl) {}
 
+    // Require Neo4j to be ready before starting the bulk import.
     public int load(Path directory) throws IOException {
         if (!constraints.isInitialized()) throw new IllegalStateException("Start Neo4j before importing");
         long start = System.currentTimeMillis();
@@ -57,6 +63,7 @@ public class CatalogueImporter {
         return courses + skills;
     }
 
+    // Read one JSON record at a time and skip keys already in MongoDB or this file.
     private int importFile(Path file, AggregateType type) throws IOException {
         Set<String> seen = existingKeys(type);
         List<BaseDocument> batch = new ArrayList<>();
@@ -66,6 +73,7 @@ public class CatalogueImporter {
             String line;
             while ((line = input.readLine()) != null) {
                 read++;
+                // Identify an ESCO skill by its source ID across all languages.
                 if (type == AggregateType.SKILL) {
                     var row = json.readValue(line, SkillRow.class);
                     if (!seen.add(row.sourceId())) continue;
@@ -73,23 +81,27 @@ public class CatalogueImporter {
                     skill.setTranslations(row.translations());
                     batch.add(skill);
                 } else {
+                    // Identify a course by the combination of code and academic year.
                     var row = json.readValue(line, CourseRow.class);
                     if (!seen.add(row.code() + "/" + row.academicYear())) continue;
                     Course course = new Course(row.code(), row.academicYear(), row.name(), row.description());
                     course.setSourceUrl(row.sourceUrl());
                     batch.add(course);
                 }
+                // Commit a full batch and reuse the list to keep memory use bounded.
                 if (batch.size() == BATCH) {
                     inserted += save(batch, type);
                     batch.clear();
                 }
             }
         }
+        // Save any remaining rows when the file ends between batches.
         if (!batch.isEmpty()) inserted += save(batch, type);
         log.info("{} read={}, inserted={}, skipped={}", type, read, inserted, read - inserted);
         return inserted;
     }
 
+    // Read existing catalogue keys so a restart can skip earlier inserts.
     private Set<String> existingKeys(AggregateType type) {
         Set<String> keys = new HashSet<>();
         if (type == AggregateType.SKILL) {
@@ -103,6 +115,7 @@ public class CatalogueImporter {
     private int save(List<BaseDocument> batch, AggregateType type) {
         // Each committed batch can be recovered by the normal worker after an interruption.
         List<SyncEvent> events = new ArrayList<>();
+        // Commit the documents and one recovery event per document together.
         transaction.executeWithoutResult(status -> {
             mongo.insert(batch, type == AggregateType.SKILL ? "skills" : "courses");
             for (BaseDocument document : batch) {
@@ -110,14 +123,17 @@ public class CatalogueImporter {
             }
             mongo.insert(events, SyncEvent.class);
         });
+        // Write the graph after MongoDB commits. A failed write leaves events to retry.
         projectBatch(batch, type);
         var ids = events.stream().map(SyncEvent::getId).toList();
+        // Acknowledge only this batch's events that the worker has yet to claim.
         var pending = where("_id").in(ids).and("status").is(SyncStatus.PENDING);
         mongo.updateMulti(query(pending), new Update().set("status", SyncStatus.COMPLETED)
                 .inc("attempts", 1).set("updatedAt", Instant.now()), SyncEvent.class);
         return batch.size();
     }
 
+    // Send only the fields needed for matching to Neo4j.
     private void projectBatch(List<BaseDocument> batch, AggregateType type) {
         List<Map<String, Object>> rows = new ArrayList<>();
         for (BaseDocument document : batch) {
@@ -139,6 +155,7 @@ public class CatalogueImporter {
                 ON CREATE SET c.name = row.name, c.academicYear = row.year, c.sourceVersion = 0
                 RETURN count(c)
                 """;
+        // Check that Cypher processed one node for each imported document.
         long written = graph.query(cypher).bind(rows).to("rows").fetchAs(Long.class).one().orElseThrow();
         if (written != batch.size()) throw new IllegalStateException("Incomplete graph import");
     }

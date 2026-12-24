@@ -11,10 +11,12 @@ import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
+// Protect referenced documents during MongoDB transactions.
 @Component
 class ReferenceChecks {
     private final MongoTemplate mongo;
 
+    // Use MongoTemplate to check all IDs in one update.
     ReferenceChecks(MongoTemplate mongo) {
         this.mongo = mongo;
     }
@@ -25,6 +27,7 @@ class ReferenceChecks {
         if (ids.isEmpty()) return;
         var result = mongo.updateMulti(query(where("_id").in(ids)), new Update().inc("_guard", 1),
                 mongo.getCollectionName(type));
+        // A missing ID makes the whole reference check fail.
         if (result.getMatchedCount() != ids.size()) {
             throw new ResponseStatusException(NOT_FOUND, type.getSimpleName() + " reference not found");
         }

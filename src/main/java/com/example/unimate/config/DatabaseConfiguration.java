@@ -17,6 +17,7 @@ import org.springframework.data.neo4j.core.transaction.Neo4jTransactionManager;
 import org.springframework.data.neo4j.repository.config.EnableNeo4jRepositories;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
+// Connect each repository package to its database and enable background jobs.
 @Configuration(proxyBeanMethods = false)
 @EnableMongoAuditing
 @EnableMongoRepositories(basePackageClasses = UserRepository.class)
@@ -24,17 +25,20 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         transactionManagerRef = "neo4jTransactionManager")
 @EnableScheduling
 public class DatabaseConfiguration {
+    // Use MongoDB by default for transactions that change application data.
     @Bean
     @Primary
     MongoTransactionManager mongoTransactionManager(MongoDatabaseFactory factory) {
         return new MongoTransactionManager(factory);
     }
 
+    // Commit Neo4j updates separately when the worker rebuilds the graph.
     @Bean
     Neo4jTransactionManager neo4jTransactionManager(Driver driver, DatabaseSelectionProvider provider) {
         return new Neo4jTransactionManager(driver, provider);
     }
 
+    // Check document validation rules before Spring Data saves a MongoDB entity.
     @Bean
     ValidatingEntityCallback validateMongoDocuments(Validator validator) {
         return new ValidatingEntityCallback(validator);

@@ -9,6 +9,7 @@ import org.springframework.data.neo4j.core.schema.Id;
 import org.springframework.data.neo4j.core.schema.Node;
 import org.springframework.data.neo4j.core.schema.Relationship;
 
+// Keep matching attributes and links in Neo4j while login details stay in MongoDB.
 @Node("Student")
 public record StudentNode(
         @Id String studentId, String name, AccountStatus status,

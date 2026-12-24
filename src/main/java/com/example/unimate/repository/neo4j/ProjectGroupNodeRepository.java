@@ -6,6 +6,7 @@ import com.example.unimate.model.neo4j.ProjectGroupNode;
 import org.springframework.data.neo4j.repository.Neo4jRepository;
 import org.springframework.data.neo4j.repository.query.Query;
 
+// Synchronize the team's MEMBER_OF links with its MongoDB roster.
 public interface ProjectGroupNodeRepository extends Neo4jRepository<ProjectGroupNode, String> {
     /** Leave the graph unchanged if the group or any dependency has not arrived yet. */
     @Query("""

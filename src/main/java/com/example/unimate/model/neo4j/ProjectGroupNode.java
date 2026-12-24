@@ -8,6 +8,7 @@ import org.springframework.data.annotation.Version;
 import org.springframework.data.neo4j.core.schema.Id;
 import org.springframework.data.neo4j.core.schema.Node;
 
+// Link the team to its course and required skills without cascading edits to the catalogue.
 @Node("ProjectGroup")
 public record ProjectGroupNode(
         @Id String groupId, String name, int maxMembers, GroupStatus status,

@@ -23,6 +23,7 @@ class DemoSession extends ApiTestSupport {
     @Autowired SyncWorker worker;
     @Autowired Neo4jClient graph;
 
+    // Start a temporary HTTP demo with one real course and two matching skills.
     @Test
     void servePostmanDemo(@TempDir Path sample) throws Exception {
         Path ready = Path.of("target/demo-url.txt");
@@ -32,9 +33,11 @@ class DemoSession extends ApiTestSupport {
             copyMatches("courses.jsonl", "\"code\":\"UNIPI-76084\"", sample);
             copyMatches("skills.jsonl", "\"name\":\"(data mining|database management systems)\"", sample);
             assertThat(importer.load(sample)).isEqualTo(3);
+            // Publish the random local port only after the sample has loaded.
             String url = "http://127.0.0.1:" + port + "/api";
             Files.writeString(ready, url);
             System.out.println("Postman baseUrl = " + url);
+            // Process graph updates until the stop signal arrives or 15 minutes pass.
             Instant end = Instant.now().plusSeconds(900);
             while (!Files.exists(stop) && Instant.now().isBefore(end)) {
                 worker.runBatch();
@@ -43,6 +46,7 @@ class DemoSession extends ApiTestSupport {
         } finally {
             Files.deleteIfExists(ready);
             Files.deleteIfExists(stop);
+            // Check database isolation before removing graph nodes created by this demo.
             assertThat(mongo.getDb().getName()).isEqualTo(DATABASE);
             var ids = mongo.findDistinct(new Query(), "aggregateId", SyncEvent.class, String.class);
             graph.query("""
@@ -53,6 +57,7 @@ class DemoSession extends ApiTestSupport {
         }
     }
 
+    // Copy just the matching catalogue lines into the temporary import directory.
     private void copyMatches(String file, String pattern, Path sample) throws Exception {
         try (var rows = Files.lines(Path.of("data/local", file))) {
             var match = java.util.regex.Pattern.compile(pattern);
